@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>The Caption Contest Cube Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Arial', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      user-select: none;
+    }
+
+    h1 {
+      color: white;
+      margin-bottom: 20px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+      font-size: 2.5em;
+    }
+
+    .game-container { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .cube-section { display: flex; align-items: center; gap: 30px; }
+
+    .cube-container { perspective: 1200px; width: 770px; height: 770px; position: relative; }
+
+    .cube {
+      width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+      transform: translateZ(-385px);
+    }
+
+    .cube-face {
+      position: absolute; width: 770px; height: 770px;
+      border: 3px solid rgba(255, 255, 255, 0.4);
+      background: linear-gradient(135deg, rgba(255,255,255,0.98) 0%, rgba(245,245,245,0.98) 100%);
+      backface-visibility: visible;
+      border-radius: 15px;
+      box-shadow: 0 15px 50px rgba(0,0,0,0.2);
+      padding: 15px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .cube-face.active {
+      box-shadow: 0 0 60px rgba(255, 215, 0, 0.9), 0 0 30px rgba(255, 215, 0, 0.5);
+      border-color: gold; border-width: 4px;
+    }
+
+    .cube-face.front  { transform: rotateY(  0deg) translateZ(385px); }
+    .cube-face.back   { transform: rotateY(180deg) translateZ(385px); }
+    .cube-face.right  { transform: rotateY( 90deg) translateZ(385px); }
+    .cube-face.left   { transform: rotateY(-90deg) translateZ(385px); }
+    .cube-face.top    { transform: rotateX( 90deg) translateZ(385px); }
+    .cube-face.bottom { transform: rotateX(-90deg) translateZ(385px); }
+    
+    .face-loader {
+      font-size: 24px; color: #764ba2; font-weight: 600;
+    }
+
+    .face-content {
+      width: 100%; height: 100%;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .cube-cartoon {
+      border: 2px solid #ddd; border-radius: 8px; overflow: hidden;
+      display: flex; flex-direction: column; background: white; position: relative;
+      transition: all 0.3s ease;
+    }
+
+    .cube-cartoon.correct {
+      border-color: #4CAF50;
+      background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+      box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+    }
+
+    .cube-cartoon.drag-over {
+      border-color: #2196F3; transform: scale(1.05);
+      box-shadow: 0 8px 20px rgba(33, 150, 243, 0.4); z-index: 10;
+    }
+
+    .cube-image {
+      flex: 1; background: #f7f7f9; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; position: relative; min-height: 120px; transition: transform 0.3s ease; cursor: pointer;
+    }
+
+    .cube-image:hover {
+      z-index: 100; position: relative; box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+      border-radius: 8px; background: white;
+    }
+
+    .cube-image img { transition: transform 0.3s ease; pointer-events: auto; }
+    .cube-image.panning img { transition: none !important; }
+
+    .cube-image:hover .image-placeholder { 
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 12px; color: #666; opacity: 0.6; pointer-events: none; 
+      transform: none;
+    }
+
+    .image-placeholder {
+      padding: 25px 10px; color: #666; text-align: center; font-size: 14px;
+      background: linear-gradient(135deg, #e8e8e8 0%, #f5f5f5 100%);
+      height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      transition: transform 0.3s ease;
+    }
+
+    .contest-number-large {
+      font-size: 48px; font-weight: bold; color: #764ba2;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.1); margin-bottom: 10px;
+    }
+
+    .cube-caption {
+      padding: 8px; font-size: 12px; background: #f8f9fa; min-height: 50px;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      line-height: 1.3; cursor: default; transition: all 0.3s ease; border-top: 1px solid #e0e0e0;
+    }
+
+    .cube-caption.draggable { cursor: grab; }
+    .cube-caption.draggable:hover { background: #e3f2fd; }
+    .cube-caption.dragging { opacity: 0.5; cursor: grabbing; }
+
+    .cube-check {
+      position: absolute; top: 5px; right: 5px; width: 28px; height: 28px;
+      background: #4CAF50; color: white; border-radius: 50%;
+      display: none; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .cube-cartoon.correct .cube-check { display: flex; animation: checkPop 0.3s ease; }
+
+    @keyframes checkPop { 0% { transform: scale(0); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+    .nav-controls { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .nav-btn {
+      width: 40px; height: 40px; background: rgba(255, 255, 255, 0.95);
+      border: 2px solid rgba(255, 255, 255, 0.5); border-radius: 50%;
+      cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.3s; box-shadow: 0 3px 10px rgba(0,0,0,0.2); color: #333;
+    }
+    .nav-btn:hover { background: white; transform: scale(1.1); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+
+    .nav-row { display: flex; gap: 5px; align-items: center; }
+
+    .game-info-bar {
+      background: rgba(255, 255, 255, 0.95); border-radius: 15px; padding: 15px 30px;
+      display: flex; align-items: center; justify-content: space-between; gap: 30px;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.1); min-width: 770px;
+    }
+
+    .stats-group { display: flex; gap: 25px; align-items: center; }
+    .stat-item { font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; gap: 5px; }
+    .stat-label { color: #666; font-weight: 500; }
+    .stat-value { color: #2196F3; font-size: 18px; }
+
+    .face-indicator {
+      font-size: 18px; font-weight: 700; color: #764ba2; padding: 8px 16px;
+      background: linear-gradient(135deg, rgba(118,75,162,0.1) 0%, rgba(102,126,234,0.1) 100%);
+      border-radius: 20px;
+    }
+
+    .action-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+    .action-btn {
+      padding: 8px 20px; border: none; border-radius: 20px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: all 0.3s; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .select-btn { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    .shuffle-btn { background: #ff9800; color: white; }
+    .new-cube-btn { background: #9c27b0; color: white; }
+    .reset-btn { background: #607d8b; color: white; }
+    .solve-btn { background: #4CAF50; color: white; }
+    .help-btn { background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%); color: white; }
+    .action-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+
+    .win-overlay {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0);
+      background: white; padding: 30px 50px; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      text-align: center; z-index: 1000; transition: transform 0.5s ease;
+    }
+    .win-overlay.show { transform: translate(-50%, -50%) scale(1); }
+    .win-message { font-size: 32px; color: #4CAF50; margin-bottom: 10px; font-weight: 700; }
+    .win-stats { font-size: 18px; color: #666; }
+
+    .mode-badge {
+      position: absolute; top: 10px; left: 10px; background: rgba(255, 255, 255, 0.9);
+      padding: 5px 12px; border-radius: 15px; font-size: 12px; font-weight: 600; color: #764ba2; display: none;
+    }
+    .cube-face.active .mode-badge { display: block; }
+
+    .contest-number {
+      position: absolute; top: 5px; left: 5px; font-size: 10px; color: #999;
+      background: rgba(255,255,255,0.9); padding: 2px 5px; border-radius: 3px; z-index: 1;
+    }
+
+    .help-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+      display: none; align-items: center; justify-content: center; z-index: 2000;
+    }
+    .help-overlay.show { display: flex; }
+
+    .help-content {
+      background: white; border-radius: 20px; padding: 30px; max-width: 500px; max-height: 80vh;
+      overflow-y: auto; position: relative; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .help-content h2 { color: #764ba2; margin-bottom: 20px; font-size: 28px; text-align: center; }
+    .help-section { margin-bottom: 20px; }
+    .help-section h3 { color: #667eea; margin-bottom: 10px; font-size: 18px; }
+    .help-section p, .help-section li { color: #333; line-height: 1.6; font-size: 14px; }
+    .help-section ul { margin-left: 20px; }
+    .help-section li { margin-bottom: 5px; }
+    .close-help {
+      position: absolute; top: 10px; right: 15px; font-size: 30px; background: none; border: none; color: #999;
+      cursor: pointer; transition: color 0.3s;
+    }
+    .close-help:hover { color: #333; }
+
+    /* Preloader */
+    .preloader-overlay{
+      position:fixed; inset:0; background:rgba(0,0,0,.6);
+      display:none; align-items:center; justify-content:center; z-index:3000;
+    }
+    .preloader-overlay.show{ display:flex; }
+    .preloader-box{
+      background:#fff; padding:24px 20px; border-radius:16px; width:320px;
+      box-shadow:0 20px 60px rgba(0,0,0,.35); text-align:center;
+    }
+    .preloader-title{ font-weight:700; margin-bottom:12px; color:#444; }
+    .preloader-bar{ height:10px; background:#eee; border-radius:6px; overflow:hidden; margin:8px 0 6px; }
+    .preloader-bar-fill{ height:100%; width:0%; background:linear-gradient(135deg,#667eea,#764ba2); transition:width .2s ease; }
+    .preloader-count{ font-size:12px; color:#666; }
+  </style>
+</head>
+<body>
+  <h1>The Caption Contest Cube Game</h1>
+
+  <!-- Preloader overlay -->
+  <div class="preloader-overlay" id="preloader">
+    <div class="preloader-box">
+      <div class="preloader-title" id="preloaderTitle">Loading cartoons…</div>
+      <div class="preloader-bar"><div class="preloader-bar-fill" id="preloaderFill"></div></div>
+      <div class="preloader-count"><span id="preloaderCount">0</span> / <span id="preloaderTotal">0</span></div>
+    </div>
+  </div>
+
+  <div class="help-overlay" id="helpOverlay">
+    <div class="help-content">
+      <button class="close-help" onclick="toggleHelp()" aria-label="Close Help">×</button>
+      <h2>How to Play</h2>
+<p><strong>Tip:</strong> The game works best in Chrome or Firefox. Safari users may see minor visual glitches.</p>
+      <div class="help-section">
+        <h3>🎯 Goal</h3>
+        <p>Match each cartoon with its correct caption by swapping them around.</p>
+      </div>
+      <div class="help-section">
+        <h3>🎮 Controls</h3>
+        <ul>
+          <li><strong>Click to Start:</strong> Start solving the current face</li>
+          <li><strong>Drag & Drop:</strong> Swap captions between cartoons</li>
+          <li><strong>Arrow buttons/keys:</strong> Rotate the cube</li>
+          <li><strong>Hover on contest #:</strong> Enlarge for better viewing</li>
+        </ul>
+      </div>
+      <div class="help-section">
+        <h3>✅ Winning</h3>
+        <p>Correct matches turn green with a checkmark. Complete all 9 to win!</p>
+      </div>
+      <div class="help-section">
+        <h3>🔘 Buttons</h3>
+        <ul>
+          <li><strong>Rotate:</strong> Rotate one face to the left</li>
+          <li><strong>New Cube:</strong> Generate fresh puzzles</li>
+          <li><strong>Reset:</strong> Reshuffle all captions on all faces</li>
+          <li><strong>Solve:</strong> Show the solution on the current face</li>
+        </ul>
+      </div>
+      <div class="help-section">
+        <h3>📊 Stats</h3>
+        <ul>
+          <li><strong>Time:</strong> How long you've been solving the face</li>
+          <li><strong>Swaps:</strong> Number of caption swaps made this session</li>
+          <li><strong>Min:</strong> Minimum swaps for the <em>initial deal</em> of this face</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="game-container">
+    <div class="cube-section">
+      <div class="nav-controls">
+        <button class="nav-btn" onclick="rotateCube('up')" aria-label="Rotate Up" title="Rotate Up">▲</button>
+        <div class="nav-row">
+          <button class="nav-btn" onclick="rotateCube('left')" aria-label="Rotate Left" title="Rotate Left">◄</button>
+          <button class="nav-btn" onclick="rotateCube('right')" aria-label="Rotate Right" title="Rotate Right">►</button>
+        </div>
+        <button class="nav-btn" onclick="rotateCube('down')" aria-label="Rotate Down" title="Rotate Down">▼</button>
+      </div>
+
+      <div class="cube-container" id="cubeContainer">
+        <div class="cube" id="cube">
+          <div class="cube-face front" data-face="0">
+            <div class="mode-badge">PLAYING</div>
+            <div class="face-content" data-face-content="0"><div class="face-loader">Initializing...</div></div>
+          </div>
+          <div class="cube-face back" data-face="1">
+            <div class="mode-badge">PLAYING</div>
+            <div class="face-content" data-face-content="1"></div>
+          </div>
+          <div class="cube-face right" data-face="2">
+            <div class="mode-badge">PLAYING</div>
+            <div class="face-content" data-face-content="2"></div>
+          </div>
+          <div class="cube-face left" data-face="3">
+            <div class="mode-badge">PLAYING</div>
+            <div class="face-content" data-face-content="3"></div>
+          </div>
+          <div class="cube-face top" data-face="4">
+            <div class="mode-badge">PLAYING</div>
+            <div class="face-content" data-face-content="4"></div>
+          </div>
+          <div class="cube-face bottom" data-face="5">
+            <div class="mode-badge">PLAYING</div>
+            <div class="face-content" data-face-content="5"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="game-info-bar">
+      <div class="face-indicator" id="faceIndicator">Front Face</div>
+
+      <div class="stats-group">
+        <div class="stat-item">
+          <span class="stat-label">Time:</span>
+          <span class="stat-value" id="timerDisplay">0s</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Swaps:</span>
+          <span class="stat-value" id="swapCountDisplay">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Min:</span>
+          <span class="stat-value" id="minSwapsDisplay">0</span>
+        </div>
+      </div>
+
+      <div class="action-buttons">
+        <button class="action-btn help-btn" onclick="toggleHelp()">How to Play</button>
+        <button class="action-btn select-btn" onclick="togglePlayMode()">
+          <span id="playButtonText">Click to Start</span>
+        </button>
+        <button class="action-btn shuffle-btn" onclick="rotateCube('left')">Rotate</button>
+        <button class="action-btn new-cube-btn" onclick="newCube()">New Cube</button>
+        <button class="action-btn reset-btn" onclick="resetDrag()">Reset</button>
+        <button class="action-btn solve-btn" onclick="solvePuzzle()">Solve</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="win-overlay" id="winOverlay">
+    <div class="win-message">🎉 Face Complete! 🎉</div>
+    <div class="win-stats" id="winStats"></div>
+  </div>
+
+  <script>
+    // -----------------------------
+    // OPTIMIZATION NOTES
+    // -----------------------------
+    //
+    // 1. LAZY LOADING IMAGES:
+    //    - The game now loads only the 9 images for the front face first.
+    //    - After the front face is visible, it preloads adjacent faces in the background.
+    //    - Other faces are loaded on-demand when the user rotates to them.
+    //    - This is handled by the new `loadAndRenderFace` and `preloadAdjacentFaces` functions.
+    //
+    // 2. PROGRESSIVE ENHANCEMENT:
+    //    - The main game structure (HTML/CSS) is shown immediately.
+    //    - The front face loads quickly, making the game interactive much sooner.
+    //    - The original behavior of preloading all 54 images is replaced.
+    //
+    // 3. IMAGE OPTIMIZATION:
+    //    - Retry Logic: The existing `img.onerror` provides a graceful failure state by showing
+    //      an error in the image box. A full retry-on-error loop is not implemented here but
+    //      this is a solid foundation.
+    //    - Caching Headers: This is a server-side configuration. When hosting on services like
+    //      GitHub Pages, appropriate `Cache-Control` headers are usually set automatically.
+    //    - Image Formats: For better performance, consider converting your .jpg files to a more
+    //      modern format like .webp or .avif, which offer better compression. This must be
+    //      done outside of this file, then update the `imageFile` references.
+    //
+    // -----------------------------
+    // Utilities
+    // -----------------------------
+    function shuffleInPlace(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function derangeFrom(arr, forbiddenAtIndex) {
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] === forbiddenAtIndex[i]) {
+          const j = (i + 1) % arr.length;
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+      }
+      return arr;
+    }
+
+    function minimumSwapsFor(puzzle) {
+      if (!puzzle || !puzzle.length) return 0;
+      const correctCaptions = puzzle.map(p => p.correctCaption);
+      const currentCaptions = puzzle.map(p => p.currentCaption);
+      const buckets = new Map();
+      correctCaptions.forEach((cap, idx) => {
+        if (!buckets.has(cap)) buckets.set(cap, []);
+        buckets.get(cap).push(idx);
+      });
+      const perm = new Array(puzzle.length);
+      for (let i = 0; i < currentCaptions.length; i++) {
+        const cap = currentCaptions[i];
+        const list = buckets.get(cap);
+        if (!list || list.length === 0) return 0;
+        perm[i] = list.shift();
+      }
+      const visited = new Array(perm.length).fill(false);
+      let cycles = 0;
+      for (let i = 0; i < perm.length; i++) {
+        if (!visited[i]) {
+          cycles++;
+          let j = i;
+          while (!visited[j]) {
+            visited[j] = true;
+            j = perm[j];
+          }
+        }
+      }
+      return perm.length - cycles;
+    }
+
+    // Preloader helpers
+    function showPreloader(total, title = "Loading cartoons…") {
+      const o = document.getElementById('preloader');
+      document.getElementById('preloaderTitle').textContent = title;
+      document.getElementById('preloaderTotal').textContent = String(total);
+      document.getElementById('preloaderCount').textContent = '0';
+      document.getElementById('preloaderFill').style.width = '0%';
+      o.classList.add('show');
+    }
+
+    function updatePreloader(done, total) {
+      document.getElementById('preloaderCount').textContent = String(done);
+      const pct = total ? Math.round((done / total) * 100) : 100;
+      document.getElementById('preloaderFill').style.width = pct + '%';
+    }
+
+    function hidePreloader() {
+      document.getElementById('preloader').classList.remove('show');
+    }
+
+    // Concurrency-limited image preloader
+    function preloadImages(urls, onProgress, concurrency = 6) {
+      let completed = 0;
+      const total = urls.length;
+      return new Promise((resolve) => {
+        if (total === 0) { onProgress?.(0,0); resolve(); return; }
+        let inFlight = 0, index = 0;
+        const launch = () => {
+          while (inFlight < concurrency && index < total) {
+            const url = urls[index++];
+            inFlight++;
+            const img = new Image();
+            const done = () => {
+              completed++; inFlight--;
+              onProgress?.(completed, total);
+              if (completed === total) resolve();
+              else launch();
+            };
+            img.onload = done;
+            img.onerror = done;
+            img.src = url;
+          }
+        };
+        launch();
+      });
+    }
+
+    // -----------------------------
+    // Caption data
+    // -----------------------------
+    const captionData = {
+  "CC122224": [`Honey, you're home.`],
+  "CC38949": [`Take my wife...please!`],
+  "CX300433": [`Failure is relative- to a dead person, you're a success.`],
+  "CX300341": [`Whatever you do, keep up with your mortgage payments.`],
+  "CC31398": [`Hey, let's do lunch.`],
+  "CC30455": [`My platform can be summarized in a single word: Leadership!`],
+  "CC23398": [`You're doing a good job, Davis, but it's come to my attention that you're a fugitive from a chain gang.`],
+  "CC125038": [`Now, we can get all those repressed memories the easy way or the hard way.`],
+  "CC143222": [`That's the racist bone in your body you claimed you didn't have.`],
+  "CC124078": [`Bad news - you're alive, so you have to go back down.`],
+  "CC24972": [`They can't see you right now - would you like a bottle while you're waiting?`],
+  "CC122949": [`I love fruit.`],
+  "CC55433": [`Greedy, meet needy.`],
+  "CC30730": [`We're pretty traditional around here. I handle everything on the domestic front except security.`],
+  "CC37076": [`We'll take it.`],
+  "CC138441": [`What's so galling is that you don't even realize how Earthist you are.`],
+  "CC36744": [`Do you think you could give me a hand? The guests will be here any minute.`],
+  "CC123459": [`What do you want, Denise? I'm not a mind reader.`],
+  "CC35067": [`North face of Everest: howling winds, sub-zero cold, insufficient oxygen, menswear.`],
+  "CX300636": [`Oh them, They're contrarians.`],
+  "CC40377": [`Hey! There's no soap in here.`],
+  "CX300422": [`Gentlemen, inventory is building up at an alarming rate.`],
+  "CC39449": [`You sure this is bulletproof?`],
+  "CC125413": [`Oh! You gave me such a start.`],
+  "CC124484": [`My doctor told me to take it easy.`],
+  "CX300423": [`It's a deal, but just to be on the safe side let's have our lawyers look at this handshake.`],
+  "CC124453": [`I don't mind the tree huggers, but the tree humpers creep me out.`],
+  "CC43125": [`You know, Burkhart, if you're so damn afraid of the flu maybe you should just stay home.`],
+  "CX300849": [`Let's never forget that the constitution provides for three equally important branches of government; the legislative and the other two.`],
+  "CX300732": [`Your boss asked our boss to have our people talk with your people.`],
+  "CC124019": [`Excuse me—does this joke need a lawyer?`],
+  "CC35572": [`I don't know how you do it. If I had your job, I'd go nuts.`],
+  "CC43396": [`Some guys from the state board of medicine are here to see you.`],
+  "NL700002": [`Hey, keep it down, we're trying to have a conversation.`],
+  "CC137885": [`Though you be a villainous scoundrel, fairness demands I inform you that's your cell.`],
+  "CC28290": [`For God's sake, Edith, I'm trying to read the paper!`],
+  "CC40528": [`Believe me, you're just thinking about it too much.`],
+  "CC34519": [`I think you're looking for 3-D.`],
+  "CC132042": [`Oh, fine, thanks. And yourself?`],
+  "CC23868": [`Dad, can I borrow the gun tonight?`],
+  "CC135926": [`I can't deal with any famines, massacres or epidemics right now - I've got to help some guy sink a foul shot.`],
+  "CC35549": [`I told you the Fed should have tightened.`],
+  "CC31302": [`Damn! I forgot to disconnect my personal alarm system.`],
+  "CX300709": [`And these two are from my first mortgage.`],
+  "CC134218": [`Maybe you set it up wrong.`],
+  "CC45468": [`Look, children are just pathetic substitutes for people who can't have pets.`],
+  "CC139489": [`It's his birthday.`],
+  "CC40128": [`The results are meaningless, but it gets the animal-rights people off our backs.`],
+  "CX300864": [`Look, I know it's not perfect, but, by and large, the jury system has worked very well for our marriage.`],
+  "CC137317": [`I've never seen the corn this bad.`],
+  "CC30340": [`Advantage, Mom.`],
+  "CC31076": [`Counsellor, please advise yourclient that, issues of personal safety aside, gravity is the law.`],
+  "CC137921": [`Trust me, Stan. I've got your back.`],
+  "CC123217": [`Hey! Can't a guy have a hobby?`],
+  "CC120859": [`Look, you're never going to make any progress in therapy if you keep blaming other people for your problems.`],
+  "CX300859": [`The meaning of life is free, but the secret of success will cost you.`],
+  "CC32229": [`Davis, come in here and take a bullet.`],
+  "CC31683": [`Brad, we've got to talk.`],
+  "CC22827": [`Why won't you cuddle?`],
+  "CC131385": [`Still, you've got to applaud the transparency.`],
+  "CC25378": [`An impressive resume, General, but remember - department-store security is different from national security.`],
+  "CC28462": [`Quit complaining. In these times, most people would be happy to have your job security.`],
+  "CX300510": [`It's a little bit small,but it's got great cross ventilation.`],
+  "CC22826": [`All right, everybody, recess is over!`],
+  "CC40899": [`Hey, I'm just happy the transplant worked at all.`],
+  "CC28070": [`'No Brainers' for a thousand, Alex.`],
+  "CC140153": [`Watch out for his right hook.`],
+  "CC22818": [`Don't be silly - we're being perfectly fine hosts.`],
+  "CC32174": [`Don't panic. It's only a prototype.`],
+  "CC32160": [`Why, Ferber, I'm surprised to find you away from your desk.`],
+  "CC38841": [`I insist.`],
+  "CC124629": [`Happy Valentine's day!`],
+  "CC121027": [`You're a lucky man - a little bit to the left and you'd be a goner.`],
+  "CC37633": [`Well, that satisfies our financial requirement.`],
+  "CC32207": [`Aha! Just as I suspected!`],
+  "CC40040": [`Bob's the name. Toxic-waste handling's the game.`],
+  "CC42125": [`Wait! I've got a quarter!`],
+  "CC132107": [`Hey, I'm unemployed, but I'm having fun with it.`],
+  "CC16789": [`The Five Major Warning Signs of Baldness.`],
+  "CC33246": [`You call this 'death with dignity'?`],
+  "CC34703": [`Keep up the good work, Bromley.`],
+  "CC30203": [`Personally, I prefer a piano bar.`],
+  "CC124228": [`How much if I pedal?`],
+  "CC124174": [`William dabbles in paleontology.`],
+  "CC25036": [`Fill'er up with testosterone.`],
+  "CC42867": [`Now, that's product placement!`],
+  "CC132676": [`And this is my cousin Dave, who handles the conventional wisdom.`],
+  "CC44026": [`We think it has something to do with your genome.`],
+  "CC22980": [`Be advised, Counsellor, the court will not tolerate a circuslike atmosphere.`],
+  "CC29382": [`Personally, I find it very empowering.`],
+  "CC43100": [`We feel that your female characters are somewhat undeveloped.`],
+  "CC22717": [`Very funny.`],
+  "CC43538": [`It's the editorial he was fulminating against when he keeled over and croaked.`],
+  "CC40555": [`Geez, you're the worst focus group I've ever seen.`],
+  "CC137755": [`I know we agreed to a period of watchful waiting, but this is more watchful than I bargained for.`],
+  "CC27726": [`Great - really great - but I'd still like to get out of the house every once in a while.`],
+  "CC122199": [`Are you sure this is the correct way to declassify documents?`],
+  "CC125179": [`By the way, if I don't make it I'd like a burial at sea.`],
+  "CC121493": [`A shave and a shine.`],
+  "CC29091": [`Oh, you know - wearing light clothing, drinking plenty of liquids, and avoiding strenuous activity.`],
+  "CC22701": [`Say what's on your mind, Harris - the language of dance has always eluded me.`],
+  "CC33624": [`Attention all hands. Abandon ship!`],
+  "CC28943": [`Dear, do you think you may have become too comfortable with your masculinity?`],
+  "CX300574": [`Yep, she's gonna cost ya—your microprocessor's shot.`],
+  "CC125395": [`Look, you're not the only one with problems.`],
+  "CC28177": [`My, oh, my, what a co-inky dinky.`],
+  "CC121441": [`Well, then, it's unanimous.`],
+  "CC121284": [`And remember, if you need anything I'm available 24/6.`],
+  "CC85785": [`To the lady in the harbor.`],
+  "CC124249": [`Please excuse me - I'm a breast buff.`],
+  "CC22699": [`Jeffrey makes all our furniture himself.`],
+  "CC22841": [`As a matter of fact, you did catch us at a bad time.`],
+  "CC138489": [`And, if our projections are correct, trend A should collide with trend B, and both will vanish without a trace.`],
+  "CX300760": [`I'm beginning to think that quality control isn't your niche.`]
+};
+
+    const allowedContestNumbers = ["CC122224", "CC38949", "CX300433", "CX300341", "CC31398", "CC30455", "CC23398", "CC125038", "CC143222", "CC124078", "CC24972", "CC122949", "CC55433", "CC30730", "CC37076", "CC138441", "CC36744", "CC123459", "CC35067", "CX300636", "CC40377", "CX300422", "CC39449", "CC125413", "CC124484", "CX300423", "CC124453", "CC43125", "CX300849", "CX300732", "CC124019", "CC35572", "CC43396", "NL700002", "CC137885", "CC28290", "CC40528", "CC34519", "CC132042", "CC23868", "CC135926", "CC35549", "CC31302", "CX300709", "CC134218", "CC45468", "CC139489", "CC40128", "CX300864", "CC137317", "CC30340", "CC31076", "CC137921", "CC123217", "CC120859", "CX300859", "CC32229", "CC31683", "CC22827", "CC131385", "CC25378", "CC28462", "CX300510", "CC22826", "CC40899", "CC28070", "CC140153", "CC22818", "CC32174", "CC32160", "CC38841", "CC124629", "CC121027", "CC37633", "CC32207", "CC40040", "CC42125", "CC132107", "CC16789", "CC33246", "CC34703", "CC30203", "CC124228", "CC124174", "CC25036", "CC42867", "CC132676", "CC44026", "CC22980", "CC29382", "CC43100", "CC22717", "CC43538", "CC40555", "CC137755", "CC27726", "CC122199", "CC125179", "CC121493", "CC29091", "CC22701", "CC33624", "CC28943", "CX300574", "CC125395", "CC28177", "CC121441", "CC121284", "CC85785", "CC124249", "CC22699", "CC22841", "CC138489", "CX300760"];
+
+    // -----------------------------
+    // Build metadata
+    // -----------------------------
+    const cartoonMetadata = [];
+    const contestNumbers = allowedContestNumbers.filter(n => String(n) in captionData).sort((a,b) => a-b);
+    contestNumbers.forEach((contestNum, index) => {
+      cartoonMetadata.push({ id: index + 1, contestNumber: contestNum, imageFile: `${contestNum}.jpg` });
+    });
+
+    // -----------------------------
+    // Game state
+    // -----------------------------
+    let currentFaceIndex = 0;
+    let isPlaying = false;
+    let facePuzzles = [];
+    let faceState = [];
+    let faceLoadedStatus = new Array(6).fill(false); // NEW: Tracks loading state of each face
+    let timerInterval = null;
+    let secondsElapsed = 0;
+    let swapCount = 0;
+    let recentlyUsedCartoons = [];
+    let dragState = { element: null, index: null, face: null };
+    let dragEventsBound = false;
+    const panningSession = { active: false, img: null, imageDiv: null, startX: 0, startY: 0, translateX: 0, translateY: 0 };
+    const faceNames = ['Front', 'Back', 'Right', 'Left', 'Top', 'Bottom'];
+    const faceTransitions = {
+      0: { up: 4, down: 5, left: 3, right: 2 },
+      1: { up: 4, down: 5, left: 2, right: 3 },
+      2: { up: 4, down: 5, left: 0, right: 1 },
+      3: { up: 4, down: 5, left: 1, right: 0 },
+      4: { up: 1, down: 0, left: 3, right: 2 },
+      5: { up: 0, down: 1, left: 3, right: 2 }
+    };
+
+    // -----------------------------
+    // NEW: On-demand loading logic
+    // -----------------------------
+    async function loadAndRenderFace(faceIndex, isPriority = false) {
+      if (faceLoadedStatus[faceIndex] === true) return; // Already loaded
+
+      // Prevent re-triggering while a face is loading
+      if (faceLoadedStatus[faceIndex] === 'loading') return;
+      faceLoadedStatus[faceIndex] = 'loading';
+
+      const puzzle = facePuzzles[faceIndex];
+      const urls = puzzle.map(item => `./${item.imageFile}`);
+
+      const faceContent = document.querySelector(`[data-face-content="${faceIndex}"]`);
+      if(faceContent) faceContent.innerHTML = `<div class="face-loader">Loading Face...</div>`;
+
+      // Only show the full preloader for high-priority loads (visible faces)
+      if (isPriority) {
+        const preloaderDelay = setTimeout(() => {
+          showPreloader(urls.length, `Loading ${faceNames[faceIndex]} Face...`);
+          window.preloaderShown = true;
+        }, 250);
+
+        await preloadImages(urls, (done, total) => {
+          if (window.preloaderShown) updatePreloader(done, total);
+        });
+
+        clearTimeout(preloaderDelay);
+        if (window.preloaderShown) {
+          hidePreloader();
+          window.preloaderShown = false;
+        }
+      } else {
+        await preloadImages(urls); // Load in background without UI
+      }
+      
+      renderCubeFace(faceIndex, puzzle);
+      faceLoadedStatus[faceIndex] = true;
+    }
+
+    function preloadAdjacentFaces(faceIdx) {
+      const neighbors = Object.values(faceTransitions[faceIdx]);
+      const uniqueNeighbors = [...new Set(neighbors)];
+      for (const neighborIndex of uniqueNeighbors) {
+        // Trigger load but don't wait for it to complete
+        loadAndRenderFace(neighborIndex, false);
+      }
+    }
+
+    // -----------------------------
+    // Initialization
+    // -----------------------------
+    async function initializeGame() {
+      // 1. Generate puzzle data for all faces without rendering
+      generateAllPuzzleData();
+
+      // 2. Load and render only the visible front face
+      await loadAndRenderFace(0, true);
+      
+      // 3. Setup the rest of the game
+      updateCubePosition();
+      setupDragAndDrop();
+      updateStats();
+
+      // 4. Start preloading adjacent faces in the background
+      preloadAdjacentFaces(0);
+    }
+    
+    function generateAllPuzzleData() {
+        facePuzzles = [];
+        faceState = [];
+        recentlyUsedCartoons = [];
+        for (let i = 0; i < 6; i++) {
+            const puzzle = generatePuzzleForFace();
+            facePuzzles.push(puzzle);
+            faceState.push({ minSwapsDeal: minimumSwapsFor(puzzle) });
+        }
+    }
+
+    function generatePuzzleForFace() {
+      const availableCartoons = cartoonMetadata.filter(c => !recentlyUsedCartoons.includes(c.contestNumber));
+      const cartoonsToUse = availableCartoons.length >= 9 ? availableCartoons : cartoonMetadata;
+      const weightedSelection = [];
+      cartoonsToUse.forEach(cartoon => {
+        const num = cartoon.contestNumber;
+        let weight = 1;
+        if (num >= 800) weight = 5;
+        else if (num >= 700) weight = 3;
+        for (let i = 0; i < weight; i++) weightedSelection.push(cartoon);
+      });
+      const shuffledWeighted = shuffleInPlace([...weightedSelection]);
+      const selected = [];
+      const usedIds = new Set();
+      for (const cartoon of shuffledWeighted) {
+        if (!usedIds.has(cartoon.id)) {
+          selected.push(cartoon);
+          usedIds.add(cartoon.id);
+          if (selected.length === 9) break;
+        }
+      }
+      selected.forEach(cartoon => {
+        if (!recentlyUsedCartoons.includes(cartoon.contestNumber)) {
+          recentlyUsedCartoons.push(cartoon.contestNumber);
+        }
+      });
+      if (recentlyUsedCartoons.length > 54) { // Increased buffer
+        recentlyUsedCartoons = recentlyUsedCartoons.slice(-54);
+      }
+      const usedCaptionsInFace = new Set();
+      const puzzleData = [];
+      for (const cartoon of selected) {
+        const contestNum = cartoon.contestNumber;
+        const options = captionData[contestNum] || [];
+        if (!options.length) continue;
+        const candidates = options.filter(c => !usedCaptionsInFace.has(c));
+        const pool = candidates.length ? candidates : options;
+        const correctCaption = pool[Math.floor(Math.random() * pool.length)];
+        usedCaptionsInFace.add(correctCaption);
+        puzzleData.push({ id: cartoon.id, contestNumber: contestNum, imageFile: cartoon.imageFile, correctCaption, currentCaption: "", isCorrect: false });
+      }
+      const correctCaptions = puzzleData.map(p => p.correctCaption);
+      let shuffledCaptions = shuffleInPlace([...correctCaptions]);
+      shuffledCaptions = derangeFrom(shuffledCaptions, correctCaptions);
+      puzzleData.forEach((p, i) => {
+        p.currentCaption = shuffledCaptions[i];
+        p.isCorrect = (p.currentCaption === p.correctCaption);
+      });
+      return puzzleData;
+    }
+
+    // -----------------------------
+    // Rendering
+    // -----------------------------
+    function renderCubeFace(faceIndex, puzzleData) {
+      const faceContent = document.querySelector(`[data-face-content="${faceIndex}"]`);
+      if (!faceContent) return;
+      faceContent.innerHTML = '';
+      puzzleData.forEach((cartoon, cartoonIndex) => {
+        const cartoonBox = document.createElement('div');
+        cartoonBox.className = 'cube-cartoon';
+        cartoonBox.setAttribute('data-face', faceIndex);
+        cartoonBox.setAttribute('data-index', cartoonIndex);
+        cartoon.isCorrect = (cartoon.currentCaption === cartoon.correctCaption);
+        if (cartoon.isCorrect) cartoonBox.classList.add('correct');
+        const imageDiv = document.createElement('div');
+        imageDiv.className = 'cube-image';
+        const img = document.createElement('img');
+        img.alt = `Contest #${cartoon.contestNumber}`;
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'contain';
+        img.draggable = false;
+        const placeholder = document.createElement('div');
+        placeholder.className = 'image-placeholder';
+        placeholder.textContent = `Loading #${cartoon.contestNumber}...`;
+        imageDiv.appendChild(placeholder);
+        img.onload = function () {
+          imageDiv.innerHTML = '';
+          imageDiv.appendChild(img);
+          imageDiv.addEventListener('mouseenter', () => {
+            img.style.transform = 'scale(1.5)';
+            img.style.transition = 'transform 0.3s ease';
+            img.style.cursor = 'move';
+          });
+          imageDiv.addEventListener('mouseleave', () => {
+            img.style.transform = 'scale(1)';
+            img.style.cursor = 'default';
+            if (panningSession.active && panningSession.imageDiv === imageDiv) panningSession.active = false;
+            imageDiv.classList.remove('panning');
+            panningSession.translateX = 0;
+            panningSession.translateY = 0;
+          });
+          imageDiv.addEventListener('mousedown', (e) => {
+            if (imageDiv.matches(':hover')) {
+              panningSession.active = true;
+              panningSession.imageDiv = imageDiv;
+              panningSession.img = img;
+              imageDiv.classList.add('panning');
+              panningSession.startX = e.clientX - panningSession.translateX;
+              panningSession.startY = e.clientY - panningSession.translateY;
+              img.style.transition = 'none';
+              e.preventDefault();
+            }
+          });
+          imageDiv.addEventListener('mousemove', (e) => {
+            if (panningSession.active && panningSession.imageDiv === imageDiv) {
+              panningSession.translateX = e.clientX - panningSession.startX;
+              panningSession.translateY = e.clientY - panningSession.startY;
+              img.style.transform = `scale(1.5) translate(${panningSession.translateX}px, ${panningSession.translateY}px)`;
+              e.preventDefault();
+            }
+          });
+        };
+        img.onerror = function () {
+          placeholder.innerHTML = `<div class="contest-number-large">#${cartoon.contestNumber}</div><div style="font-size: 11px; color: #888;">Image not found</div>`;
+        };
+        img.src = `./${cartoon.imageFile}`;
+        if (img.complete && img.naturalWidth > 0) img.onload();
+        const captionDiv = document.createElement('div');
+        captionDiv.className = 'cube-caption';
+        captionDiv.textContent = cartoon.currentCaption;
+        captionDiv.setAttribute('data-face', faceIndex);
+        captionDiv.setAttribute('data-index', cartoonIndex);
+        const canDrag = isPlaying && faceIndex === currentFaceIndex;
+        captionDiv.draggable = canDrag;
+        captionDiv.classList.toggle('draggable', canDrag);
+        const checkDiv = document.createElement('div');
+        checkDiv.className = 'cube-check';
+        checkDiv.textContent = '✓';
+        const contestNum = document.createElement('div');
+        contestNum.className = 'contest-number';
+        contestNum.textContent = `#${cartoon.contestNumber}`;
+        cartoonBox.appendChild(imageDiv);
+        cartoonBox.appendChild(captionDiv);
+        cartoonBox.appendChild(checkDiv);
+        cartoonBox.appendChild(contestNum);
+        faceContent.appendChild(cartoonBox);
+      });
+    }
+
+    function updateCaptions(faceIndex) {
+      const puzzle = facePuzzles[faceIndex];
+      const faceContent = document.querySelector(`[data-face-content="${faceIndex}"]`);
+      if (!faceContent) return;
+      const cartoonBoxes = faceContent.querySelectorAll('.cube-cartoon');
+      cartoonBoxes.forEach((box, index) => {
+        const cartoon = puzzle[index];
+        const captionDiv = box.querySelector('.cube-caption');
+        if (captionDiv) captionDiv.textContent = cartoon.currentCaption;
+        cartoon.isCorrect = (cartoon.currentCaption === cartoon.correctCaption);
+        if (cartoon.isCorrect) box.classList.add('correct');
+        else box.classList.remove('correct');
+      });
+      updateDragCapabilities();
+    }
+
+    function updateDragCapabilities() {
+      document.querySelectorAll('.cube-caption').forEach(caption => {
+        const face = Number(caption.dataset.face);
+        const canDrag = isPlaying && face === currentFaceIndex;
+        caption.draggable = canDrag;
+        caption.classList.toggle('draggable', canDrag);
+      });
+    }
+
+    // -----------------------------
+    // Drag & Drop
+    // -----------------------------
+    function setupDragAndDrop() {
+      if (dragEventsBound) return;
+      const container = document.getElementById('cubeContainer');
+      container.addEventListener('dragstart', handleDragStart, false);
+      container.addEventListener('dragenter', handleDragEnter, false);
+      container.addEventListener('dragleave', handleDragLeave, false);
+      container.addEventListener('dragover', handleDragOver, false);
+      container.addEventListener('drop', handleDrop, false);
+      container.addEventListener('dragend', handleDragEnd, false);
+      dragEventsBound = true;
+    }
+
+    function handleDragStart(e) {
+      if (!e.target.classList.contains('cube-caption') || !e.target.classList.contains('draggable')) { e.preventDefault(); return; }
+      const face = Number(e.target.dataset.face);
+      if (face !== currentFaceIndex || !isPlaying) { e.preventDefault(); return; }
+      dragState.element = e.target;
+      dragState.index = Number(e.target.dataset.index);
+      dragState.face = face;
+      e.target.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(dragState.index));
+    }
+
+    function handleDragEnter(e) {
+      if (!e.target.classList.contains('cube-caption') || !dragState.element) return;
+      if (Number(e.target.dataset.face) !== currentFaceIndex || e.target === dragState.element) return;
+      e.preventDefault();
+      e.target.closest('.cube-cartoon').classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+      if (!e.target.classList.contains('cube-caption')) return;
+      e.target.closest('.cube-cartoon')?.classList.remove('drag-over');
+    }
+
+    function handleDragOver(e) {
+      if (!e.target.classList.contains('cube-caption') || !dragState.element) return;
+      if (Number(e.target.dataset.face) !== currentFaceIndex) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      return false;
+    }
+
+    function handleDrop(e) {
+      if (!e.target.classList.contains('cube-caption') || !dragState.element) return;
+      if (Number(e.target.dataset.face) !== currentFaceIndex) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dropIndex = Number(e.target.dataset.index);
+      const dragIndex = dragState.index;
+      if (dropIndex === dragIndex) {
+        e.target.closest('.cube-cartoon')?.classList.remove('drag-over');
+        return;
+      }
+      const puzzle = facePuzzles[currentFaceIndex];
+      const tempCaption = puzzle[dragIndex].currentCaption;
+      puzzle[dragIndex].currentCaption = puzzle[dropIndex].currentCaption;
+      puzzle[dropIndex].currentCaption = tempCaption;
+      puzzle[dragIndex].isCorrect = (puzzle[dragIndex].currentCaption === puzzle[dragIndex].correctCaption);
+      puzzle[dropIndex].isCorrect = (puzzle[dropIndex].currentCaption === puzzle[dropIndex].correctCaption);
+      swapCount++;
+      updateCaptions(currentFaceIndex);
+      updateStats();
+      checkWin();
+      return false;
+    }
+
+    function handleDragEnd(e) {
+      if (!e.target.classList.contains('cube-caption')) return;
+      e.target.classList.remove('dragging');
+      document.querySelectorAll('.cube-cartoon.drag-over').forEach(el => el.classList.remove('drag-over'));
+      dragState = { element: null, index: null, face: null };
+    }
+
+    // -----------------------------
+    // Cube controls, stats, timers
+    // -----------------------------
+    async function rotateCube(direction) {
+      const nextFace = faceTransitions[currentFaceIndex][direction];
+      if (nextFace !== undefined) {
+        if (isPlaying) togglePlayMode();
+        
+        // Ensure the next face is loaded before rotating to it
+        if (!faceLoadedStatus[nextFace]) {
+          await loadAndRenderFace(nextFace, true);
+        }
+
+        currentFaceIndex = nextFace;
+        updateCubePosition();
+        document.getElementById('faceIndicator').textContent = `${faceNames[currentFaceIndex]} Face`;
+        updateDragCapabilities();
+        updateStats();
+
+        // Proactively load neighbors of the new face
+        preloadAdjacentFaces(currentFaceIndex);
+      }
+    }
+
+    function updateCubePosition() {
+      const cube = document.getElementById('cube');
+      let rotateX = 0, rotateY = 0;
+      switch (currentFaceIndex) {
+        case 0: rotateX = 0; rotateY = 0; break;
+        case 1: rotateX = 0; rotateY = 180; break;
+        case 2: rotateX = 0; rotateY = -90; break;
+        case 3: rotateX = 0; rotateY = 90; break;
+        case 4: rotateX = -90; rotateY = 0; break;
+        case 5: rotateX = 90; rotateY = 0; break;
+      }
+      cube.style.transform = `translateZ(-385px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+    }
+
+    function togglePlayMode() {
+      isPlaying = !isPlaying;
+      document.querySelectorAll('.cube-face').forEach(f => f.classList.remove('active'));
+      if (isPlaying) {
+        document.querySelectorAll('.cube-face')[currentFaceIndex].classList.add('active');
+        document.getElementById('playButtonText').textContent = 'Stop Playing';
+        startTimer();
+        swapCount = 0;
+      } else {
+        document.getElementById('playButtonText').textContent = 'Click to Start';
+        stopTimer();
+      }
+      updateDragCapabilities();
+      updateStats();
+    }
+
+    function updateStats() {
+      document.getElementById('swapCountDisplay').textContent = String(swapCount);
+      const minSwapsDeal = faceState[currentFaceIndex]?.minSwapsDeal ?? 0;
+      document.getElementById('minSwapsDisplay').textContent = String(minSwapsDeal);
+    }
+
+    function checkWin() {
+      const puzzle = facePuzzles[currentFaceIndex];
+      const allCorrect = puzzle.every(c => c.currentCaption === c.correctCaption);
+      if (allCorrect) {
+        stopTimer();
+        const minSwaps = faceState[currentFaceIndex]?.minSwapsDeal ?? 0;
+        const winOverlay = document.getElementById('winOverlay');
+        document.getElementById('winStats').textContent = `Time: ${secondsElapsed}s | Swaps: ${swapCount} | Min possible: ${minSwaps}`;
+        winOverlay.classList.add('show');
+        if (isPlaying) togglePlayMode();
+        setTimeout(() => winOverlay.classList.remove('show'), 3000);
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      secondsElapsed = 0;
+      document.getElementById('timerDisplay').textContent = '0s';
+      timerInterval = setInterval(() => {
+        secondsElapsed++;
+        document.getElementById('timerDisplay').textContent = `${secondsElapsed}s`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    async function newCube() {
+      if (isPlaying) togglePlayMode();
+      dragState = { element: null, index: null, face: null };
+      faceLoadedStatus = new Array(6).fill(false);
+      document.querySelectorAll('.face-content').forEach(el => el.innerHTML = '');
+
+      // Regenerate data and load the new front face
+      generateAllPuzzleData();
+      currentFaceIndex = 0;
+      await loadAndRenderFace(0, true);
+
+      updateCubePosition();
+      document.getElementById('faceIndicator').textContent = `${faceNames[currentFaceIndex]} Face`;
+      secondsElapsed = 0;
+      swapCount = 0;
+      document.getElementById('timerDisplay').textContent = '0s';
+      updateStats();
+      
+      // Preload adjacent faces for the new cube
+      preloadAdjacentFaces(0);
+    }
+
+    function solvePuzzle() {
+      const puzzle = facePuzzles[currentFaceIndex];
+      puzzle.forEach(cartoon => {
+        cartoon.currentCaption = cartoon.correctCaption;
+        cartoon.isCorrect = true;
+      });
+      updateCaptions(currentFaceIndex);
+      updateStats();
+      if (isPlaying) checkWin();
+    }
+
+    function resetDrag() {
+      if (isPlaying) togglePlayMode();
+      dragState = { element: null, index: null, face: null };
+      for (let faceIndex = 0; faceIndex < 6; faceIndex++) {
+        const puzzle = facePuzzles[faceIndex];
+        const correctCaptions = puzzle.map(p => p.correctCaption);
+        let shuffledCaptions = shuffleInPlace([...correctCaptions]);
+        shuffledCaptions = derangeFrom(shuffledCaptions, correctCaptions);
+        puzzle.forEach((cartoon, i) => {
+          cartoon.currentCaption = shuffledCaptions[i];
+          cartoon.isCorrect = false;
+        });
+        faceState[faceIndex].minSwapsDeal = minimumSwapsFor(puzzle);
+        // Only update visuals if the face has already been loaded
+        if (faceLoadedStatus[faceIndex]) {
+            updateCaptions(faceIndex);
+        }
+      }
+      secondsElapsed = 0; swapCount = 0;
+      document.getElementById('timerDisplay').textContent = '0s';
+      document.getElementById('swapCountDisplay').textContent = '0';
+      updateStats();
+      const resetBtn = document.querySelector('.reset-btn');
+      resetBtn.style.background = '#4CAF50';
+      setTimeout(() => { resetBtn.style.background = '#607d8b'; }, 300);
+    }
+
+    function toggleHelp() {
+      document.getElementById('helpOverlay').classList.toggle('show');
+    }
+
+    // -----------------------------
+    // Keyboard & global mouse handlers
+    // -----------------------------
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('helpOverlay').classList.contains('show')) {
+        if (e.key === 'Escape') toggleHelp();
+        return;
+      }
+      switch (e.key) {
+        case 'ArrowUp':    e.preventDefault(); rotateCube('up'); break;
+        case 'ArrowDown':  e.preventDefault(); rotateCube('down'); break;
+        case 'ArrowLeft':  e.preventDefault(); rotateCube('left'); break;
+        case 'ArrowRight': e.preventDefault(); rotateCube('right'); break;
+        case 'Enter':      e.preventDefault(); togglePlayMode(); break;
+      }
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (panningSession.active) {
+        panningSession.active = false;
+        if (panningSession.imageDiv) panningSession.imageDiv.classList.remove('panning');
+        if (panningSession.img) panningSession.img.style.transition = 'transform 0.3s ease';
+      }
+    });
+
+    // -----------------------------
+    // Boot
+    // -----------------------------
+    document.addEventListener('DOMContentLoaded', initializeGame);
+  </script>
+
+<style>
+  #browserNotice {
+    position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 9999;
+    background: #fffbe6; border: 1px solid #f0c36d; border-radius: 10px;
+    padding: 10px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.08); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  }
+  #browserNotice button { float: right; border: 0; background: transparent; font-size: 18px; cursor: pointer; line-height: 1; }
+</style>
+
+<div id="browserNotice" role="alert" aria-live="polite" hidden>
+  <button type="button" aria-label="Dismiss notice" onclick="this.closest('#browserNotice').remove()">×</button>
+  <strong>Heads up:</strong> Safari has a couple of known glitches here. For the smoothest experience, please try Chrome or Firefox.
+</div>
+<script>
+  (function () {
+    var ua = navigator.userAgent;
+    var isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua);
+    if (isSafari) document.getElementById('browserNotice').hidden = false;
+  })();
+</script>
+
+</body>
+</html>
